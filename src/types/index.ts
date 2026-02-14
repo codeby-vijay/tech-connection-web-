@@ -37,6 +37,8 @@ export interface Question {
   options: string[]; // Array of 4 options
   correctOptionIndex: number; // 0-3
   marks: number; // Always 2
+  round: 1 | 2; // Round 1 or Round 2
+  imageUrl?: string; // Optional image URL for the question
   createdAt: string;
   updatedAt: string;
 }
@@ -49,8 +51,19 @@ export interface ExamConfig {
   totalQuestions: number; // 10
   totalMarks: number; // 20
   durationMinutes: number; // 10
-  isVisible: boolean; // Whether students can see the exam
-  isPublished: boolean; // Whether the exam is active and can be taken
+
+  // Round 1 Permissions
+  isRound1Visible: boolean;
+  isRound1Published: boolean;
+
+  // Round 2 Permissions
+  isRound2Visible: boolean;
+  isRound2Published: boolean;
+
+  // Legacy flags (to be deprecated)
+  isVisible?: boolean;
+  isPublished?: boolean;
+
   createdAt: string;
   updatedAt: string;
 }
@@ -77,9 +90,20 @@ export interface ExamAttempt {
   username: string;
   examId: string;
   status: AttemptStatus;
+
+  // Round 1 Data
   answers: Answer[];
-  questionOrder: string[]; // Randomized question IDs
+  questionOrder: string[]; // Randomized question IDs for Round 1
   score: number;
+
+  // Round 2 Data
+  currentRound: 1 | 2;
+  round1Score: number;
+  round2Status: 'not_started' | 'in_progress' | 'completed' | 'disqualified' | 'timed_out';
+  round2QuestionOrder: string[];
+  round2Answers: Answer[];
+  round2Score: number;
+
   totalMarks: number;
   startedAt: string;
   completedAt: string | null;

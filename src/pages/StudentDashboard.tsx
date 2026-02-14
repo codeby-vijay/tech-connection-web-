@@ -9,9 +9,11 @@ import {
   getExamConfig,
   getUserAttempt,
   startExam,
+  startRound2Exam,
 } from '@/services/database';
 import type { ExamConfig, ExamAttempt } from '@/types';
 import { ExamInterface } from './ExamInterface';
+import { ExamInterfaceRound2 } from './ExamInterfaceRound2';
 import {
   Clock,
   HelpCircle,
@@ -25,6 +27,8 @@ import {
   Loader2,
   Lock,
   Ban,
+  Zap,
+  ArrowRight,
 } from 'lucide-react';
 
 export function StudentDashboard() {
@@ -40,8 +44,14 @@ export function StudentDashboard() {
     if (user) {
       const existingAttempt = getUserAttempt(user.id);
       setAttempt(existingAttempt);
-      if (existingAttempt?.status === 'in_progress') {
-        setIsExamActive(true);
+
+      // Resume if exam is in progress
+      if (existingAttempt) {
+        if (existingAttempt.status === 'in_progress' && existingAttempt.currentRound === 1) {
+          setIsExamActive(true);
+        } else if (existingAttempt.round2Status === 'in_progress' && existingAttempt.currentRound === 2) {
+          setIsExamActive(true);
+        }
       }
     }
   }, [user]);
@@ -66,18 +76,42 @@ export function StudentDashboard() {
     }
   };
 
+  const handleStartRound2 = async () => {
+    if (!user || !token) return;
+    setError('');
+    setLoading(true);
+
+    try {
+      const result = await startRound2Exam(user.id, token);
+      if (result.success && result.data) {
+        setAttempt(result.data);
+        setIsExamActive(true);
+      } else {
+        setError(result.error || 'Failed to start Round 2');
+      }
+    } catch {
+      setError('Failed to start Round 2');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleExamComplete = (completedAttempt: ExamAttempt) => {
     setAttempt(completedAttempt);
     setIsExamActive(false);
   };
 
-  // If exam is active, show the exam interface
+  // If exam is active, show the appropriate exam interface
   if (isExamActive && attempt) {
-    return <ExamInterface attempt={attempt} onComplete={handleExamComplete} />;
+    if (attempt.currentRound === 1) {
+      return <ExamInterface attempt={attempt} onComplete={handleExamComplete} />;
+    } else if (attempt.currentRound === 2) {
+      return <ExamInterfaceRound2 attempt={attempt} onComplete={handleExamComplete} />;
+    }
   }
 
-  // If student has been disqualified
-  if (attempt?.status === 'disqualified') {
+  // If student has been disqualified (Global Disqualification)
+  if (attempt?.status === 'disqualified' || attempt?.round2Status === 'disqualified') {
     return (
       <div className="min-h-screen px-6 py-6">
         <div className="max-w-lg mx-auto mt-12 animate-fade-in">
@@ -118,71 +152,169 @@ export function StudentDashboard() {
     );
   }
 
-  // If student has completed the exam
+  // ROUND 1 COMPLETED OR ROUND 2 COMPLETED
   if (attempt?.status === 'completed' || attempt?.status === 'timed_out') {
-    const percentage = (attempt.score / attempt.totalMarks) * 100;
-    const isPassed = percentage >= 40;
+    const round1Percentage = (attempt.round1Score / attempt.totalMarks) * 100;
+    const isRound1Passed = attempt.round1Score > 6;
 
+    // Check if Round 2 is also done
+    const isRound2Done = attempt.round2Status === 'completed' || attempt.round2Status === 'timed_out';
+
+    // Display Logic:
+    // 1. If Round 2 is Done -> Show Final Results
+    // 2. If Round 1 Passed & Round 2 Not Started -> Show "Start Round 2"
+    // 3. If Round 1 Failed -> Show Failure Message
+
+    if (isRound2Done) {
+      // --- FINAL RESULTS (BOTH ROUNDS) ---
+      return (
+        <div className="min-h-screen px-6 py-6">
+          <div className="max-w-2xl mx-auto mt-12 animate-fade-in">
+            <div className="bg-white/40 backdrop-blur-2xl border border-white/50 shadow-xl rounded-2xl dark:bg-gray-800/70 dark:border-gray-700 p-8 text-center relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div>
+
+              <div className="w-20 h-20 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center mb-6">
+                <Trophy className="w-10 h-10 text-emerald-500" />
+              </div>
+
+              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+                Assessment Completed!
+              </h2>
+              <p className="text-gray-500 dark:text-gray-400 mb-8">
+                You have successfully completed both rounds of the assessment.
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                {/* Round 1 Score Card */}
+                <div className="bg-indigo-50 dark:bg-indigo-900/20 rounded-xl p-6 border border-indigo-100 dark:border-indigo-800/50">
+                  <h3 className="text-indigo-800 dark:text-indigo-300 font-bold mb-2">Round 1 Score</h3>
+                  <p className="text-4xl font-bold text-indigo-600 dark:text-indigo-400">{attempt.round1Score}</p>
+                  <p className="text-sm text-indigo-400 dark:text-indigo-500">out of {attempt.totalMarks}</p>
+                </div>
+
+                {/* Round 2 Score Card */}
+                <div className="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-6 border border-amber-100 dark:border-amber-800/50">
+                  <h3 className="text-amber-800 dark:text-amber-300 font-bold mb-2">Round 2 Score</h3>
+                  <p className="text-4xl font-bold text-amber-600 dark:text-amber-400">{attempt.round2Score}</p>
+                  <p className="text-sm text-amber-400 dark:text-amber-500">out of {attempt.totalMarks}</p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/30">
+                <p className="text-lg font-bold text-emerald-800 dark:text-emerald-300">
+                  Total Score: {attempt.round1Score + attempt.round2Score} / {attempt.totalMarks * 2}
+                </p>
+              </div>
+
+              <div className="mt-8 flex items-center justify-center gap-2 text-xs text-gray-400">
+                <Lock className="w-3.5 h-3.5" />
+                Assessment is finalized. No further attempts allowed.
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (isRound1Passed) {
+      // --- ROUND 1 PASSED -> PROCEED TO ROUND 2 ---
+      return (
+        <div className="min-h-screen px-6 py-6">
+          <div className="max-w-lg mx-auto mt-12 animate-fade-in">
+            <div className="bg-white/40 backdrop-blur-2xl border border-white/50 shadow-xl rounded-2xl dark:bg-gray-800/70 dark:border-gray-700 p-8 text-center relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-1 bg-indigo-500"></div>
+
+              <div className="w-20 h-20 mx-auto rounded-full bg-indigo-100 dark:bg-indigo-950/50 flex items-center justify-center mb-6">
+                <CheckCircle className="w-10 h-10 text-indigo-500" />
+              </div>
+
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                Round 1 passed!
+              </h2>
+              <p className="text-gray-500 dark:text-gray-400 mb-6">
+                Great job! You scored <strong>{attempt.round1Score}</strong> out of {attempt.totalMarks}, which qualifies you for Round 2.
+              </p>
+
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-100 dark:border-amber-800/30 mb-8">
+                <div className="flex justify-center mb-4">
+                  <div className="w-12 h-12 rounded-xl bg-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/30">
+                    <Zap className="w-6 h-6 text-white" />
+                  </div>
+                </div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">Round 2: Circuit Finding</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Identify circuits and components in this visual assessment.</p>
+
+                {examConfig?.isRound2Visible ? (
+                  <button
+                    onClick={handleStartRound2}
+                    disabled={loading || !examConfig?.isRound2Published}
+                    className={`w-full py-3 rounded-xl font-bold shadow-lg transition-all flex items-center justify-center gap-2 group ${examConfig?.isRound2Published
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-amber-500/25 hover:shadow-amber-500/40'
+                        : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed shadow-none'
+                      }`}
+                  >
+                    {loading ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <>
+                        {!examConfig?.isRound2Published && <Lock className="w-4 h-4" />}
+                        {examConfig?.isRound2Published ? 'Start Round 2' : 'Round 2 Locked'}
+                        <ArrowRight className={`w-4 h-4 ${examConfig?.isRound2Published ? 'group-hover:translate-x-1 transition-transform' : ''}`} />
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <div className="text-center py-4 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-medium">
+                    <Lock className="w-5 h-5 mx-auto mb-2" />
+                    Round 2 is not currently available
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // --- ROUND 1 FAILED ---
     return (
       <div className="min-h-screen px-6 py-6">
         <div className="max-w-lg mx-auto mt-12 animate-fade-in">
           <div className="bg-white/40 backdrop-blur-2xl border border-white/50 shadow-xl rounded-2xl dark:bg-gray-800/70 dark:border-gray-700 p-8 text-center relative overflow-hidden">
-            <div className={`absolute top-0 left-0 w-full h-1 ${isPassed ? 'bg-emerald-500' : 'bg-amber-500'}`}></div>
-            <div className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-6 ${isPassed
-              ? 'bg-emerald-100 dark:bg-emerald-950/50'
-              : 'bg-amber-100 dark:bg-amber-950/50'
-              }`}>
-              {isPassed ? (
-                <Trophy className="w-10 h-10 text-emerald-500" />
-              ) : (
-                <AlertTriangle className="w-10 h-10 text-amber-500" />
-              )}
+            <div className="absolute top-0 left-0 w-full h-1 bg-amber-500"></div>
+            <div className="w-20 h-20 mx-auto rounded-full bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center mb-6">
+              <AlertTriangle className="w-10 h-10 text-amber-500" />
             </div>
 
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              {attempt.status === 'timed_out' ? 'Time\'s Up!' : 'Exam Completed!'}
+              Round 1 Not Passed
             </h2>
             <p className="text-gray-500 dark:text-gray-400 mb-6">
-              {isPassed ? 'Congratulations! You passed the exam.' : 'You did not pass the exam this time.'}
+              You scored <strong>{attempt.round1Score}</strong> out of {attempt.totalMarks}.<br />
+              You need more than 6 marks to qualify for Round 2.
             </p>
 
-            {/* Score circle */}
-            <div className="relative w-40 h-40 mx-auto mb-6">
+            <div className="relative w-32 h-32 mx-auto mb-6">
               <svg className="w-full h-full" viewBox="0 0 100 100">
                 <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" strokeWidth="6"
                   className="text-gray-200 dark:text-gray-700" />
                 <circle cx="50" cy="50" r="45" fill="none" strokeWidth="6"
-                  stroke={isPassed ? '#10b981' : '#f59e0b'}
-                  strokeDasharray={`${percentage * 2.827} 282.7`}
+                  stroke="#f59e0b"
+                  strokeDasharray={`${round1Percentage * 2.827} 282.7`}
                   strokeLinecap="round"
                   transform="rotate(-90 50 50)"
                   className="transition-all duration-1000"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-bold text-gray-900 dark:text-white">{attempt.score}</span>
-                <span className="text-sm text-gray-400">out of {attempt.totalMarks}</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 mb-6">
-              <div className="p-3 rounded-xl bg-gray-50/50 dark:bg-gray-800/50 backdrop-blur-sm">
-                <p className="text-lg font-bold text-gray-900 dark:text-white">{percentage.toFixed(0)}%</p>
-                <p className="text-xs text-gray-400">Score</p>
-              </div>
-              <div className="p-3 rounded-xl bg-gray-50/50 dark:bg-gray-800/50 backdrop-blur-sm">
-                <p className="text-lg font-bold text-gray-900 dark:text-white">{attempt.answers.filter(a => a.isCorrect).length}</p>
-                <p className="text-xs text-gray-400">Correct</p>
-              </div>
-              <div className="p-3 rounded-xl bg-gray-50/50 dark:bg-gray-800/50 backdrop-blur-sm">
-                <p className="text-lg font-bold text-gray-900 dark:text-white">{attempt.answers.filter(a => !a.isCorrect).length}</p>
-                <p className="text-xs text-gray-400">Wrong</p>
+                <span className="text-2xl font-bold text-gray-900 dark:text-white">{attempt.round1Score}</span>
+                <span className="text-xs text-gray-400">Score</span>
               </div>
             </div>
 
             <div className="flex items-center justify-center gap-2 text-xs text-gray-400">
               <Lock className="w-3.5 h-3.5" />
-              Only one attempt is allowed
+              Better luck next time!
             </div>
           </div>
         </div>
@@ -198,7 +330,7 @@ export function StudentDashboard() {
         <p className="text-gray-500 dark:text-gray-400 mt-1">Welcome, {user?.username}!</p>
       </div>
 
-      {examConfig?.isVisible ? (
+      {examConfig?.isRound1Visible ? (
         <div className="bg-white/40 backdrop-blur-2xl border border-white/50 shadow-xl rounded-2xl dark:bg-gray-800/70 dark:border-gray-700 overflow-hidden animate-slide-in group hover:shadow-2xl transition-all duration-500">
           {/* Exam header */}
           <div className="bg-gradient-to-r from-indigo-500 to-purple-600 p-6 text-white">
@@ -271,7 +403,7 @@ export function StudentDashboard() {
               </div>
             )}
 
-            {examConfig.isPublished ? (
+            {examConfig.isRound1Published ? (
               <button
                 onClick={handleStartExam}
                 disabled={loading}
@@ -292,7 +424,7 @@ export function StudentDashboard() {
             ) : (
               <div className="text-center py-4 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-medium">
                 <Lock className="w-5 h-5 mx-auto mb-2" />
-                Exam is not currently available
+                Round 1 is not currently available
               </div>
             )}
           </div>

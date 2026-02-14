@@ -28,6 +28,8 @@ import {
   CheckCircle,
   Shield,
   Ban,
+  Eye,
+  X,
 } from 'lucide-react';
 
 interface ExamInterfaceProps {
@@ -45,6 +47,7 @@ export function ExamInterface({ attempt: initialAttempt, onComplete }: ExamInter
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('right');
   const [isAnimating, setIsAnimating] = useState(false);
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasSubmittedRef = useRef(false);
 
@@ -283,6 +286,27 @@ export function ExamInterface({ attempt: initialAttempt, onComplete }: ExamInter
               {currentQuestion.text}
             </h2>
 
+            {/* Question Image if available */}
+            {currentQuestion.imageUrl && (
+              <div
+                className="mb-8 rounded-2xl overflow-hidden border-2 border-indigo-100/50 dark:border-indigo-900/50 shadow-xl shadow-indigo-500/5 cursor-zoom-in group/img"
+                onClick={() => setZoomedImage(currentQuestion.imageUrl || null)}
+              >
+                <div className="relative">
+                  <img
+                    src={currentQuestion.imageUrl}
+                    alt="Question Diagram"
+                    className="w-full max-h-96 object-contain bg-white dark:bg-gray-900 p-2 transition-transform duration-500 group-hover/img:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/5 transition-colors flex items-center justify-center">
+                    <div className="bg-white/90 dark:bg-gray-900/90 p-2 rounded-full shadow-lg opacity-0 group-hover/img:opacity-100 transition-opacity transform translate-y-4 group-hover/img:translate-y-0">
+                      <Eye className="w-5 h-5 text-indigo-500" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Options */}
             <div className="space-y-3">
               {currentQuestion.options.map((option, i) => {
@@ -409,6 +433,33 @@ export function ExamInterface({ attempt: initialAttempt, onComplete }: ExamInter
                 Confirm Submit
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Image zoom modal */}
+      {zoomedImage && (
+        <div
+          className="fixed inset-0 bg-black/90 backdrop-blur-sm z-[100] flex flex-col p-4 animate-fade-in"
+          onClick={() => setZoomedImage(null)}
+        >
+          <div className="flex justify-end p-2">
+            <button
+              onClick={() => setZoomedImage(null)}
+              className="p-3 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+          <div className="flex-1 flex items-center justify-center overflow-hidden">
+            <img
+              src={zoomedImage}
+              alt="Full size diagram"
+              className="max-w-full max-h-full object-contain animate-zoom-in"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+          <div className="text-center p-4">
+            <p className="text-white/60 text-sm">Click anywhere to close</p>
           </div>
         </div>
       )}

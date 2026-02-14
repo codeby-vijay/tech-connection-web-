@@ -101,37 +101,166 @@ export function initializeDatabase(): void {
       totalQuestions: 10,
       totalMarks: 20,
       durationMinutes: 10,
-      isVisible: true,
-      isPublished: false,
+      isRound1Visible: true,
+      isRound1Published: false,
+      isRound2Visible: true,
+      isRound2Published: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     writeDB(DB_KEYS.EXAM_CONFIG, defaultConfig);
   }
 
-  // Seed sample questions if none exist
-  const questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
-  if (questions.length === 0) {
-    const sampleQuestions: Omit<Question, 'id' | 'createdAt' | 'updatedAt'>[] = [
-      { text: 'What is the main working principle of a transformer?', options: ['Electromagnetic induction', 'Electrostatic attraction', 'Photoelectric effect', 'Piezoelectric effect'], correctOptionIndex: 0, marks: 2 },
-      { text: 'In a forward-biased PN junction diode, what primarily allows current flow?', options: ['Minority carrier drift', 'Majority carrier diffusion', 'Hole recombination only', 'Electron tunneling only'], correctOptionIndex: 1, marks: 2 },
-      { text: 'What is the function of a capacitor in a DC power supply filter circuit?', options: ['Increase frequency', 'Reduce ripple voltage', 'Increase resistance', 'Store magnetic energy'], correctOptionIndex: 1, marks: 2 },
-      { text: 'Which device is commonly used for voltage regulation in power supplies?', options: ['Rectifier diode', 'Zener diode', 'LED', 'Photodiode'], correctOptionIndex: 1, marks: 2 },
-      { text: 'In a voltage divider circuit, what determines the output voltage?', options: ['Supply current only', 'Ratio of resistors', 'Type of wire used', 'Temperature of source'], correctOptionIndex: 1, marks: 2 },
-      { text: 'Which component converts electrical energy into mechanical rotation?', options: ['Generator', 'Transformer', 'Electric motor', 'Relay'], correctOptionIndex: 2, marks: 2 },
-      { text: 'A transistor operating in saturation region acts as:', options: ['Amplifier', 'Oscillator', 'Open switch', 'Closed switch'], correctOptionIndex: 3, marks: 2 },
-      { text: 'What is the working principle of an inductor?', options: ['Opposes change in voltage', 'Stores energy in electric field', 'Stores energy in magnetic field', 'Converts DC to AC'], correctOptionIndex: 2, marks: 2 },
-      { text: 'Which of the following components is used to isolate two circuits using magnetic coupling?', options: ['Capacitor', 'Transformer', 'BJT', 'SCR'], correctOptionIndex: 1, marks: 2 },
-      { text: 'What is the primary function of a relay in control circuits?', options: ['Amplify voltage', 'Switch high-power circuits using low power', 'Convert AC to DC', 'Store electric charge'], correctOptionIndex: 1, marks: 2 },
+  // Seed questions if empty OR if legacy Round 1 questions exist
+  let questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
+
+  // Check if we still have the old placeholder Round 1 or Round 2 questions
+  const hasLegacyQuestions = questions.some(q =>
+    q.text.includes('Round 1 General Question') ||
+    q.text.includes('Round 2 Technical Question')
+  );
+
+  if (questions.length === 0 || hasLegacyQuestions) {
+    // If we have legacy questions, log it
+    if (hasLegacyQuestions) {
+      console.log('Detected legacy Round 1/2 questions. Resetting database...');
+    }
+
+
+    const newQuestions: Question[] = [
+      {
+        id: uuidv4(),
+        text: 'Identify the circuit name from the given diagram.',
+        options: [
+          'Hartley Oscillator',
+          'Phase Shift Oscillator',
+          'Colpitts Oscillator',
+          'Wien Bridge Oscillator',
+        ],
+        correctOptionIndex: 2, // Option C
+        marks: 2,
+        round: 2,
+        imageUrl: '/assets/images/colpitts oscillator.png',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+
+      // Round 1 Questions
+      {
+        id: uuidv4(),
+        text: 'A linear time-invariant system has transfer function: H(s) = (s+2) / (s^2 - 4s + 13). The system is:',
+        options: ['Stable and overdamped', 'Stable and underdamped', 'Unstable and oscillatory', 'Marginally stable'],
+        correctOptionIndex: 2, // C
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'A circuit satisfies superposition but violates reciprocity. It must contain:',
+        options: ['Only resistors', 'Only independent sources', 'Dependent source', 'Transformer'],
+        correctOptionIndex: 2, // C
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'A system has poles at s = 0, s = -2, s = -3. The system is:',
+        options: ['Stable', 'Unstable', 'Marginally stable', 'Oscillatory'],
+        correctOptionIndex: 2, // C
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'In a non-minimum phase system, zeros lie in:',
+        options: ['Left Half Plane', 'Right Half Plane', 'Imaginary axis only', 'Origin'],
+        correctOptionIndex: 1, // B
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'A network contains only dependent sources. The Thevenin resistance is found by:',
+        options: ['Short-circuit current method only', 'Open-circuit voltage method only', 'Applying a test source and finding V/I ratio', 'Deactivating dependent sources'],
+        correctOptionIndex: 2, // C
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'In a BJT, Early effect results in:',
+        options: ['Constant collector current', 'Base widening', 'Reduction in effective base width', 'Increase in emitter resistance'],
+        correctOptionIndex: 2, // C
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'In a transmission line with characteristic impedance Z₀, if load impedance equals zero, reflection coefficient Γ is:',
+        options: ['1', '–1', '0', '∞'],
+        correctOptionIndex: 1, // B
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'In nodal analysis, if a voltage source is connected between two non-reference nodes, we must use:',
+        options: ['KVL only', 'Superposition', 'Supernode concept', 'Mesh analysis'],
+        correctOptionIndex: 2, // C
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'Consider a feedback system where open-loop gain A → ∞. Closed-loop gain becomes:',
+        options: ['Infinite', 'Zero', '1/β', 'β'],
+        correctOptionIndex: 2, // C
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: uuidv4(),
+        text: 'A diode reverse recovery time mainly affects circuits operating at:',
+        options: ['Low frequency', 'High frequency', 'DC only', 'Zero bias'],
+        correctOptionIndex: 1, // B
+        marks: 2,
+        round: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
     ];
-    const now = new Date().toISOString();
-    const seeded = sampleQuestions.map((q) => ({
-      ...q,
-      id: uuidv4(),
-      createdAt: now,
-      updatedAt: now,
-    }));
-    writeDB(DB_KEYS.QUESTIONS, seeded);
+    writeDB(DB_KEYS.QUESTIONS, newQuestions);
+
+    // Append checks for Round 2 legacy questions
+    // This handles the case where Round 1 was fine but Round 2 still has junk
+    const existingQs = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
+    const hasLegacyRound2 = existingQs.some(q => q.text.includes('Round 2 Technical Question'));
+
+    if (hasLegacyRound2) {
+      console.log('Detected legacy Round 2 questions (post-seed check). Cleaning up...');
+      const cleaned = existingQs.filter(q => !q.text.includes('Round 2 Technical Question'));
+      writeDB(DB_KEYS.QUESTIONS, cleaned);
+    }
+
+    console.log('Database seeded/verified with default questions.');
   }
 }
 
@@ -269,7 +398,9 @@ export function getAllQuestions(): Question[] {
 export function createQuestion(
   text: string,
   options: string[],
-  correctOptionIndex: number
+  correctOptionIndex: number,
+  round: 1 | 2,
+  imageUrl?: string
 ): ApiResponse<Question> {
   if (options.length !== 4) {
     return { success: false, error: 'Exactly 4 options are required' };
@@ -285,6 +416,8 @@ export function createQuestion(
     options,
     correctOptionIndex,
     marks: 2,
+    round,
+    imageUrl,
     createdAt: now,
     updatedAt: now,
   };
@@ -301,7 +434,9 @@ export function updateQuestion(
   id: string,
   text: string,
   options: string[],
-  correctOptionIndex: number
+  correctOptionIndex: number,
+  round: 1 | 2,
+  imageUrl?: string
 ): ApiResponse<Question> {
   const questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
   const index = questions.findIndex((q) => q.id === id);
@@ -314,6 +449,8 @@ export function updateQuestion(
     text,
     options,
     correctOptionIndex,
+    round,
+    imageUrl,
     updatedAt: new Date().toISOString(),
   };
   writeDB(DB_KEYS.QUESTIONS, questions);
@@ -345,8 +482,10 @@ export function getExamConfig(): ExamConfig {
     totalQuestions: 10,
     totalMarks: 20,
     durationMinutes: 10,
-    isVisible: false,
-    isPublished: false,
+    isRound1Visible: false,
+    isRound1Published: false,
+    isRound2Visible: false,
+    isRound2Published: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   });
@@ -370,7 +509,7 @@ export function resetExam(): void {
 // ============================================================
 
 /**
- * Start an exam attempt for a student
+ * Start Round 1 exam attempt for a student
  * Validates: exam is published, IP matches, no previous attempt
  */
 export async function startExam(
@@ -387,10 +526,10 @@ export async function startExam(
     return { success: false, error: 'Only students can take exams' };
   }
 
-  // Check exam is published
+  // Check Round 1 is published
   const config = getExamConfig();
-  if (!config.isPublished) {
-    return { success: false, error: 'Exam is not currently available' };
+  if (!config.isRound1Published) {
+    return { success: false, error: 'Round 1 is not currently available' };
   }
 
   // Check IP matches registered IP
@@ -411,21 +550,23 @@ export async function startExam(
 
   if (existingAttempt) {
     // If attempt is in progress, return it (allow resume)
-    if (existingAttempt.status === 'in_progress') {
+    if (existingAttempt.status === 'in_progress' || existingAttempt.round2Status === 'in_progress') {
       return { success: true, data: existingAttempt };
     }
-    // If completed or disqualified, block
-    return { success: false, error: 'You have already attempted this exam. Only one attempt is allowed.' };
+    // If completed or disqualified
+    return { success: false, error: 'You have already attempted the exam.' };
   }
 
-  // Get questions and randomize order
+  // Get Round 1 questions
   const questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
-  if (questions.length < config.totalQuestions) {
+  const round1Questions = questions.filter(q => q.round === 1);
+
+  if (round1Questions.length < config.totalQuestions) {
     return { success: false, error: 'Not enough questions available. Please contact admin.' };
   }
 
   // Shuffle and pick required number of questions
-  const shuffled = [...questions].sort(() => Math.random() - 0.5);
+  const shuffled = [...round1Questions].sort(() => Math.random() - 0.5);
   const selectedQuestions = shuffled.slice(0, config.totalQuestions);
   const questionOrder = selectedQuestions.map((q) => q.id);
 
@@ -435,10 +576,21 @@ export async function startExam(
     userId,
     username: user.username,
     examId: config.id,
+
+    // Round 1
     status: 'in_progress',
     answers: [],
     questionOrder,
     score: 0,
+
+    // Round 2 (Empty initially)
+    currentRound: 1,
+    round1Score: 0,
+    round2Status: 'not_started',
+    round2QuestionOrder: [],
+    round2Answers: [],
+    round2Score: 0,
+
     totalMarks: config.totalMarks,
     startedAt: new Date().toISOString(),
     completedAt: null,
@@ -450,6 +602,60 @@ export async function startExam(
   attempts.push(attempt);
   writeDB(DB_KEYS.ATTEMPTS, attempts);
 
+  return { success: true, data: attempt };
+}
+
+/**
+ * Start Round 2 for an existing attempt
+ * Checks if student scored > 6 in Round 1
+ */
+export async function startRound2Exam(
+  userId: string,
+  token: string
+): Promise<ApiResponse<ExamAttempt>> {
+  // Validate token
+  const tokenResult = validateToken(token);
+  if (!tokenResult.success) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const attempts = readDB<ExamAttempt[]>(DB_KEYS.ATTEMPTS, []);
+  const attempt = attempts.find((a) => a.userId === userId);
+
+  if (!attempt) {
+    return { success: false, error: 'No exam attempt found' };
+  }
+
+  // STRICT REQUIREMENT: Score > 6 to proceed
+  if (attempt.score <= 6) {
+    return { success: false, error: 'You are not eligible for Round 2. Must score more than 6 marks.' };
+  }
+
+  if (attempt.round2Status !== 'not_started') {
+    return { success: true, data: attempt }; // Already started or done
+  }
+
+  // Get Round 2 questions
+  const questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
+  const round2Questions = questions.filter(q => q.round === 2);
+  // Check Round 2 is published
+  const config = getExamConfig();
+  if (!config.isRound2Published) {
+    return { success: false, error: 'Round 2 is not currently available' };
+  }
+
+  // Shuffle and pick
+  const shuffled = [...round2Questions].sort(() => Math.random() - 0.5);
+  const selectedQuestions = shuffled.slice(0, config.totalQuestions); // Use same count or different if needed
+  const questionOrder = selectedQuestions.map((q) => q.id);
+
+  // Update attempt for Round 2
+  attempt.currentRound = 2;
+  attempt.round2Status = 'in_progress';
+  attempt.round2QuestionOrder = questionOrder;
+  attempt.currentQuestionIndex = 0; // Reset index for Round 2
+
+  writeDB(DB_KEYS.ATTEMPTS, attempts);
   return { success: true, data: attempt };
 }
 
@@ -466,11 +672,15 @@ export function saveAnswer(
     return { success: false, error: 'Attempt not found' };
   }
 
-  if (attempt.status !== 'in_progress') {
-    return { success: false, error: 'Exam is no longer in progress' };
+  // Check which round is active
+  const isRound1Active = attempt.currentRound === 1 && attempt.status === 'in_progress';
+  const isRound2Active = attempt.currentRound === 2 && attempt.round2Status === 'in_progress';
+
+  if (!isRound1Active && !isRound2Active) {
+    return { success: false, error: 'Exam/Round is no longer in progress' };
   }
 
-  // Get the question to check correctness
+  // Get the question
   const questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
   const question = questions.find((q) => q.id === questionId);
 
@@ -480,8 +690,6 @@ export function saveAnswer(
 
   const isCorrect = selectedOptionIndex === question.correctOptionIndex;
 
-  // Update or add the answer
-  const existingIndex = attempt.answers.findIndex((a) => a.questionId === questionId);
   const answer: Answer = {
     questionId,
     selectedOptionIndex,
@@ -489,14 +697,27 @@ export function saveAnswer(
     answeredAt: new Date().toISOString(),
   };
 
-  if (existingIndex >= 0) {
-    attempt.answers[existingIndex] = answer;
+  if (attempt.currentRound === 1) {
+    // Save to Round 1 answers
+    const existingIndex = attempt.answers.findIndex((a) => a.questionId === questionId);
+    if (existingIndex >= 0) {
+      attempt.answers[existingIndex] = answer;
+    } else {
+      attempt.answers.push(answer);
+    }
+    // Update live score for Round 1
+    attempt.score = attempt.answers.filter((a) => a.isCorrect).length * 2;
   } else {
-    attempt.answers.push(answer);
+    // Save to Round 2 answers
+    const existingIndex = attempt.round2Answers.findIndex((a) => a.questionId === questionId);
+    if (existingIndex >= 0) {
+      attempt.round2Answers[existingIndex] = answer;
+    } else {
+      attempt.round2Answers.push(answer);
+    }
+    // Update live score for Round 2
+    attempt.round2Score = attempt.round2Answers.filter((a) => a.isCorrect).length * 2;
   }
-
-  // Recalculate score
-  attempt.score = attempt.answers.filter((a) => a.isCorrect).length * 2;
 
   writeDB(DB_KEYS.ATTEMPTS, attempts);
   return { success: true, data: attempt };
@@ -506,13 +727,13 @@ export function saveAnswer(
 export function updateCurrentQuestion(attemptId: string, index: number): void {
   const attempts = readDB<ExamAttempt[]>(DB_KEYS.ATTEMPTS, []);
   const attempt = attempts.find((a) => a.id === attemptId);
-  if (attempt && attempt.status === 'in_progress') {
+  if (attempt) {
     attempt.currentQuestionIndex = index;
     writeDB(DB_KEYS.ATTEMPTS, attempts);
   }
 }
 
-/** Submit the exam */
+/** Submit the exam (Round 1 or Round 2) */
 export function submitExam(
   attemptId: string,
   status: AttemptStatus = 'completed'
@@ -524,22 +745,46 @@ export function submitExam(
     return { success: false, error: 'Attempt not found' };
   }
 
-  if (attempt.status !== 'in_progress') {
-    return { success: true, data: attempt }; // Already submitted
-  }
-
-  // Final score calculation
   const questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
-  attempt.score = attempt.answers.reduce((total, ans) => {
-    const q = questions.find((q) => q.id === ans.questionId);
-    if (q && ans.selectedOptionIndex === q.correctOptionIndex) {
-      return total + q.marks;
-    }
-    return total;
-  }, 0);
 
-  attempt.status = status;
-  attempt.completedAt = new Date().toISOString();
+  if (attempt.currentRound === 1) {
+    // Submit Round 1
+    if (attempt.status !== 'in_progress') return { success: true, data: attempt };
+
+    attempt.score = attempt.answers.reduce((total, ans) => {
+      const q = questions.find((q) => q.id === ans.questionId);
+      if (q && ans.selectedOptionIndex === q.correctOptionIndex) {
+        return total + q.marks;
+      }
+      return total;
+    }, 0);
+
+    // Lock Round 1 score
+    attempt.round1Score = attempt.score;
+    attempt.status = status;
+
+    // Check Round 2 Eligibility (Score > 6)
+    if (attempt.score > 6) {
+      // Just mark round 1 done, user needs to click "Start Round 2"
+    } else {
+      // Failed, no round 2
+      attempt.completedAt = new Date().toISOString();
+    }
+  } else {
+    // Submit Round 2
+    if (attempt.round2Status !== 'in_progress') return { success: true, data: attempt };
+
+    attempt.round2Score = attempt.round2Answers.reduce((total, ans) => {
+      const q = questions.find((q) => q.id === ans.questionId);
+      if (q && ans.selectedOptionIndex === q.correctOptionIndex) {
+        return total + q.marks;
+      }
+      return total;
+    }, 0);
+
+    attempt.round2Status = status as any;
+    attempt.completedAt = new Date().toISOString();
+  }
 
   writeDB(DB_KEYS.ATTEMPTS, attempts);
   return { success: true, data: attempt };
@@ -560,24 +805,15 @@ export function disqualifyStudent(
     return { success: false, error: 'Attempt not found' };
   }
 
-  if (attempt.status !== 'in_progress') {
-    return { success: true, data: attempt };
+  // Disqualify from CURRENT round context
+  if (attempt.currentRound === 1) {
+    attempt.status = 'disqualified';
+  } else {
+    attempt.round2Status = 'disqualified';
   }
 
-  // Mark as disqualified
-  attempt.status = 'disqualified';
   attempt.disqualification = log;
   attempt.completedAt = new Date().toISOString();
-
-  // Calculate score up to this point (but it won't count)
-  const questions = readDB<Question[]>(DB_KEYS.QUESTIONS, []);
-  attempt.score = attempt.answers.reduce((total, ans) => {
-    const q = questions.find((q) => q.id === ans.questionId);
-    if (q && ans.selectedOptionIndex === q.correctOptionIndex) {
-      return total + q.marks;
-    }
-    return total;
-  }, 0);
 
   writeDB(DB_KEYS.ATTEMPTS, attempts);
   return { success: true, data: attempt };
